@@ -1,0 +1,53 @@
+replicaCount: 2
+
+image:
+  repository: registry.example.com/platform/api
+  tag: ""                 # set by CI to the commit SHA
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+service:
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  host: api.example.com
+  clusterIssuer: letsencrypt-prod
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    memory: 384Mi           # no CPU limit to avoid CFS throttling
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+pdb:
+  minAvailable: 1
+
+config:
+  LOG_LEVEL: info
+  REQUEST_TIMEOUT_MS: "15000"
+
+# Name of an existing Secret (managed by External Secrets / Sealed Secrets)
+existingSecret: api-secrets
+
+networkPolicy:
+  enabled: true
+  databaseCIDR: 10.20.200.0/22
+
+serviceMonitor:
+  enabled: true
+  path: /metrics
+  interval: 30s

@@ -1,0 +1,96 @@
+fullnameOverride: kps
+
+prometheus:
+  prometheusSpec:
+    replicas: 2
+    retention: 15d
+    retentionSize: 45GB
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    # Pick up ServiceMonitors/PrometheusRules from every namespace
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 500m, memory: 2Gi }
+      limits: { memory: 6Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: longhorn-retain
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 50Gi
+    externalLabels:
+      cluster: prod-rke2
+
+alertmanager:
+  alertmanagerSpec:
+    replicas: 3
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: longhorn-retain
+          resources:
+            requests:
+              storage: 2Gi
+  # Real configuration is provided as a Secret (see alertmanager-config.yaml)
+  config: null
+
+grafana:
+  replicas: 2
+  admin:
+    existingSecret: grafana-admin
+  persistence:
+    enabled: false        # dashboards are provisioned from ConfigMaps (GitOps)
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL
+      label: grafana_dashboard
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts: [grafana.example.com]
+    tls:
+      - secretName: grafana-tls
+        hosts: [grafana.example.com]
+  grafana.ini:
+    auth.generic_oauth:
+      enabled: true
+      name: SSO
+      allow_sign_up: true
+      scopes: openid profile email groups
+      role_attribute_path: contains(groups[*], 'platform-admins') && 'Admin' || 'Viewer'
+
+# RKE2 exposes control-plane metrics on localhost / specific ports
+kubeEtcd:
+  enabled: true
+  service:
+    port: 2381
+    targetPort: 2381
+kubeControllerManager:
+  enabled: true
+  service:
+    port: 10257
+    targetPort: 10257
+  serviceMonitor:
+    https: true
+    insecureSkipVerify: true
+kubeScheduler:
+  enabled: true
+  service:
+    port: 10259
+    targetPort: 10259
+  serviceMonitor:
+    https: true
+    insecureSkipVerify: true
+kubeProxy:
+  enabled: false          # canal/kube-proxy metrics not exposed on RKE2 by default
+
+prometheus-node-exporter:
+  tolerations:
+    - operator: Exists    # run on control-plane nodes too

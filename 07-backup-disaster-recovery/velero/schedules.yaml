@@ -1,0 +1,37 @@
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: daily-cluster
+  namespace: velero
+spec:
+  schedule: "0 2 * * *"
+  template:
+    includedNamespaces: ["*"]
+    excludedNamespaces: [velero, kube-system]
+    snapshotVolumes: true
+    ttl: 720h0m0s          # 30 days
+---
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: hourly-critical
+  namespace: velero
+spec:
+  schedule: "0 * * * *"
+  template:
+    includedNamespaces: [app-production, databases]
+    snapshotVolumes: true
+    ttl: 72h0m0s
+    hooks:
+      resources:
+        - name: postgres-freeze
+          includedNamespaces: [databases]
+          labelSelector:
+            matchLabels:
+              app: postgres
+          pre:
+            - exec:
+                container: postgres
+                command: ["/bin/sh", "-c", "psql -U postgres -c 'CHECKPOINT;'"]
+                onError: Fail
+                timeout: 60s

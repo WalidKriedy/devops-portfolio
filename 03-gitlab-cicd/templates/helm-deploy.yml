@@ -1,0 +1,20 @@
+.helm_deploy:
+  image: alpine/k8s:1.30.5
+  resource_group: $CI_ENVIRONMENT_NAME   # serialize deploys per environment
+  script:
+    - kubectl config use-context "$KUBE_CONTEXT"
+    - >
+      helm upgrade --install "$CI_PROJECT_NAME" "$HELM_CHART"
+      --namespace "$NAMESPACE" --create-namespace
+      -f "$HELM_CHART/$VALUES_FILE"
+      --set image.repository="$IMAGE"
+      --set image.tag="$IMAGE_TAG"
+      --atomic --timeout 10m --wait
+      --history-max 10
+    - kubectl -n "$NAMESPACE" rollout status deploy/"$CI_PROJECT_NAME" --timeout=5m
+  after_script:
+    - |
+      if [ "$CI_JOB_STATUS" != "success" ]; then
+        echo "Deployment failed. Recent events:"
+        kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp | tail -30
+      fi

@@ -1,0 +1,13 @@
+variable "region" { type = string }
+variable "project" { type = string }
+variable "environment" { type = string }
+variable "vpc_cidr" { type = string }
+variable "single_nat_gateway" { type = bool }
+variable "api_allowed_cidrs" { type = list(string) }
+variable "node_instance_types" { type = list(string) }
+variable "node_min_size" { type = number }
+variable "node_max_size" { type = number }
+variable "node_desired_size" { type = number }
+variable "db_instance_class" { type = string }
+variable "db_multi_az" { type = bool }
+variable "db_deletion_protection" { type = bool }

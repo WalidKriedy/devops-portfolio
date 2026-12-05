@@ -1,0 +1,12 @@
+# /etc/rancher/rke2/config.yaml — worker nodes
+server: https://k8s-api.example.internal:9345
+token-file: /etc/rancher/rke2/cluster-token
+profile: cis
+selinux: true
+node-label:
+  - "node.longhorn.io/create-default-disk=true"
+  - "workload-tier=general"
+kubelet-arg:
+  - "max-pods=110"
+  - "system-reserved=cpu=250m,memory=512Mi"
+  - "kube-reserved=cpu=250m,memory=512Mi"

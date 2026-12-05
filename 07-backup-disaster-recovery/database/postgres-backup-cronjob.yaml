@@ -1,0 +1,59 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: databases
+spec:
+  schedule: "15 1 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 7200
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+          containers:
+            - name: backup
+              image: registry.example.com/platform/pg-backup:16   # postgres:16 + awscli
+              envFrom:
+                - secretRef:
+                    name: postgres-backup-credentials   # PGHOST, PGUSER, PGPASSWORD, AWS_*
+              env:
+                - name: S3_BUCKET
+                  value: example-db-backups
+                - name: PUSHGATEWAY_URL
+                  value: http://prometheus-pushgateway.monitoring:9091
+              command: ["/bin/bash", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  TS=$(date -u +%Y%m%dT%H%M%SZ)
+                  for DB in $(psql -Atc "SELECT datname FROM pg_database WHERE datistemplate = false AND datname <> 'postgres'"); do
+                    FILE="/tmp/${DB}-${TS}.dump"
+                    pg_dump -Fc -Z 6 -d "$DB" -f "$FILE"
+                    # Integrity check: archive must be readable
+                    pg_restore --list "$FILE" > /dev/null
+                    sha256sum "$FILE" > "$FILE.sha256"
+                    aws s3 cp "$FILE" "s3://${S3_BUCKET}/daily/${DB}/" --only-show-errors
+                    aws s3 cp "$FILE.sha256" "s3://${S3_BUCKET}/daily/${DB}/" --only-show-errors
+                    rm -f "$FILE" "$FILE.sha256"
+                  done
+                  # Report success timestamp for "backup too old" alerting
+                  echo "postgres_backup_last_success_timestamp $(date +%s)" | \
+                    curl -s --data-binary @- "${PUSHGATEWAY_URL}/metrics/job/postgres-backup"
+              resources:
+                requests: { cpu: 200m, memory: 256Mi }
+                limits: { memory: 1Gi }
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 20Gi

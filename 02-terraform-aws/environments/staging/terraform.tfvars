@@ -1,0 +1,13 @@
+region                 = "eu-central-1"
+project                = "platform"
+environment            = "staging"
+vpc_cidr               = "10.30.0.0/16"
+single_nat_gateway     = true
+api_allowed_cidrs      = ["203.0.113.0/24"]
+node_instance_types    = ["t3.large"]
+node_min_size          = 1
+node_max_size          = 3
+node_desired_size      = 2
+db_instance_class      = "db.t4g.small"
+db_multi_az            = false
+db_deletion_protection = false

@@ -1,0 +1,10 @@
+replicaCount: 1
+ingress:
+  host: staging.example.com
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 3
+pdb:
+  minAvailable: 0
+config:
+  LOG_LEVEL: debug

@@ -1,0 +1,20 @@
+# /etc/rancher/rke2/config.yaml — additional control-plane nodes (cp-2, cp-3)
+server: https://k8s-api.example.internal:9345
+token-file: /etc/rancher/rke2/cluster-token
+tls-san:
+  - k8s-api.example.internal
+  - 10.0.10.100
+node-taint:
+  - "CriticalAddonsOnly=true:NoExecute"
+profile: cis
+selinux: true
+write-kubeconfig-mode: "0600"
+cni: canal
+disable:
+  - rke2-ingress-nginx
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 28
+etcd-s3: true
+etcd-s3-bucket: example-rke2-etcd-snapshots
+etcd-s3-region: eu-central-1
+etcd-s3-folder: prod-cluster

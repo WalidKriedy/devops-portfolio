@@ -1,0 +1,33 @@
+# helm upgrade --install velero vmware-tanzu/velero -n velero --create-namespace -f values.yaml
+initContainers:
+  - name: velero-plugin-for-aws
+    image: velero/velero-plugin-for-aws:v1.10.1
+    volumeMounts:
+      - mountPath: /target
+        name: plugins
+
+configuration:
+  backupStorageLocation:
+    - name: default
+      provider: aws
+      bucket: example-velero-backups
+      prefix: prod-rke2
+      config:
+        region: eu-central-1
+  volumeSnapshotLocation:
+    - name: default
+      provider: aws
+      config:
+        region: eu-central-1
+  features: EnableCSI
+  defaultVolumesToFsBackup: false
+
+credentials:
+  existingSecret: velero-s3-credentials
+
+deployNodeAgent: true
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true

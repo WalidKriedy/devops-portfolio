@@ -1,0 +1,51 @@
+# 99.9% availability SLO for the API (error budget = 0.1% over 30 days).
+# Multi-window multi-burn-rate alerts (Google SRE Workbook, ch. 5).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: api-slo
+  namespace: monitoring
+spec:
+  groups:
+    - name: api-slo-recording
+      interval: 30s
+      rules:
+        - record: slo:api_error_ratio:rate5m
+          expr: |
+            sum(rate(nginx_ingress_controller_requests{ingress="api",status=~"5.."}[5m]))
+            / sum(rate(nginx_ingress_controller_requests{ingress="api"}[5m]))
+        - record: slo:api_error_ratio:rate30m
+          expr: |
+            sum(rate(nginx_ingress_controller_requests{ingress="api",status=~"5.."}[30m]))
+            / sum(rate(nginx_ingress_controller_requests{ingress="api"}[30m]))
+        - record: slo:api_error_ratio:rate1h
+          expr: |
+            sum(rate(nginx_ingress_controller_requests{ingress="api",status=~"5.."}[1h]))
+            / sum(rate(nginx_ingress_controller_requests{ingress="api"}[1h]))
+        - record: slo:api_error_ratio:rate6h
+          expr: |
+            sum(rate(nginx_ingress_controller_requests{ingress="api",status=~"5.."}[6h]))
+            / sum(rate(nginx_ingress_controller_requests{ingress="api"}[6h]))
+
+    - name: api-slo-alerts
+      rules:
+        - alert: APIErrorBudgetFastBurn
+          # 14.4x burn: 2% of monthly budget consumed in 1h
+          expr: |
+            slo:api_error_ratio:rate1h > (14.4 * 0.001)
+            and slo:api_error_ratio:rate5m > (14.4 * 0.001)
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "API burning error budget 14x faster than allowed"
+            runbook_url: https://runbooks.example.com/api-slo
+
+        - alert: APIErrorBudgetSlowBurn
+          # 6x burn: 5% of monthly budget consumed in 6h
+          expr: |
+            slo:api_error_ratio:rate6h > (6 * 0.001)
+            and slo:api_error_ratio:rate30m > (6 * 0.001)
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: "API error budget slow burn (6x)"

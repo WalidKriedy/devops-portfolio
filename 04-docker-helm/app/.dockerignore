@@ -1,0 +1,10 @@
+.git
+.gitlab-ci.yml
+node_modules
+dist
+coverage
+*.log
+.env*
+Dockerfile*
+docker-compose*.yml
+chart/

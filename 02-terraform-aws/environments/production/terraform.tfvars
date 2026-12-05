@@ -1,0 +1,13 @@
+region                 = "eu-central-1"
+project                = "platform"
+environment            = "production"
+vpc_cidr               = "10.20.0.0/16"
+single_nat_gateway     = false
+api_allowed_cidrs      = ["203.0.113.0/24"]
+node_instance_types    = ["m6i.xlarge"]
+node_min_size          = 3
+node_max_size          = 9
+node_desired_size      = 3
+db_instance_class      = "db.r6g.large"
+db_multi_az            = true
+db_deletion_protection = true

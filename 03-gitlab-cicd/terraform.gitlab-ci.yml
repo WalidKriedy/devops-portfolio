@@ -1,0 +1,69 @@
+# Pipeline for the 02-terraform-aws repository
+stages: [validate, plan, apply]
+
+variables:
+  TF_ROOT: environments/${TF_ENV}
+  TF_IN_AUTOMATION: "true"
+
+.tf:
+  image:
+    name: hashicorp/terraform:1.9
+    entrypoint: [""]
+  before_script:
+    - cd "$TF_ROOT"
+    - terraform init -input=false
+  parallel:
+    matrix:
+      - TF_ENV: [staging, production]
+
+fmt:
+  stage: validate
+  image:
+    name: hashicorp/terraform:1.9
+    entrypoint: [""]
+  script:
+    - terraform fmt -check -recursive -diff
+
+validate:
+  extends: .tf
+  stage: validate
+  script:
+    - terraform validate
+
+tflint:
+  stage: validate
+  image:
+    name: ghcr.io/terraform-linters/tflint:latest
+    entrypoint: [""]
+  script:
+    - tflint --init
+    - tflint --recursive --minimum-failure-severity=warning
+
+checkov:
+  stage: validate
+  image:
+    name: bridgecrew/checkov:latest
+    entrypoint: [""]
+  script:
+    - checkov -d . --framework terraform --compact --quiet --soft-fail-on LOW
+
+plan:
+  extends: .tf
+  stage: plan
+  script:
+    - terraform plan -input=false -out=tfplan
+    - terraform show -no-color tfplan > plan.txt
+  artifacts:
+    paths: ["$TF_ROOT/tfplan", "$TF_ROOT/plan.txt"]
+    expire_in: 1 week
+
+apply:
+  extends: .tf
+  stage: apply
+  script:
+    - terraform apply -input=false tfplan
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  environment:
+    name: infra-$TF_ENV

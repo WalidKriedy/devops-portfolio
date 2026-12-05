@@ -1,0 +1,30 @@
+# /etc/rancher/rke2/config.yaml — FIRST control-plane node only
+# Token is read from a file provisioned by the bootstrap process (never committed).
+token-file: /etc/rancher/rke2/cluster-token
+tls-san:
+  - k8s-api.example.internal
+  - 10.0.10.100            # keepalived VIP
+node-taint:
+  - "CriticalAddonsOnly=true:NoExecute"
+profile: cis
+selinux: true
+write-kubeconfig-mode: "0600"
+cni: canal
+disable:
+  - rke2-ingress-nginx     # ingress is installed and managed separately via Helm
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 28
+etcd-s3: true
+etcd-s3-bucket: example-rke2-etcd-snapshots
+etcd-s3-region: eu-central-1
+etcd-s3-folder: prod-cluster
+kube-apiserver-arg:
+  - "audit-log-path=/var/lib/rancher/rke2/server/logs/audit.log"
+  - "audit-log-maxage=30"
+  - "audit-log-maxbackup=10"
+  - "audit-log-maxsize=100"
+kubelet-arg:
+  - "max-pods=110"
+  - "system-reserved=cpu=500m,memory=1Gi"
+  - "kube-reserved=cpu=500m,memory=1Gi"
+  - "eviction-hard=memory.available<500Mi,nodefs.available<10%"

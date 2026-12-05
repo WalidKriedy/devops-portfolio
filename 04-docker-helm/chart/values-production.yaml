@@ -1,0 +1,14 @@
+replicaCount: 3
+ingress:
+  host: app.example.com
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 20
+pdb:
+  minAvailable: 2

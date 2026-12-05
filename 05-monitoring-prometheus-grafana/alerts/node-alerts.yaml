@@ -1,0 +1,49 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: node-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: node
+      rules:
+        - alert: NodeDown
+          expr: up{job="node-exporter"} == 0
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "Node {{ $labels.instance }} is unreachable"
+            runbook_url: https://runbooks.example.com/node-down
+
+        - alert: NodeFilesystemWillFillIn4Hours
+          expr: |
+            predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}[6h], 4*3600) < 0
+            and node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes < 0.2
+          for: 15m
+          labels: { severity: critical }
+          annotations:
+            summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} will fill within 4h"
+            runbook_url: https://runbooks.example.com/disk-full
+
+        - alert: NodeMemoryPressure
+          expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.90
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "Memory usage above 90% on {{ $labels.instance }}"
+
+        - alert: EtcdHighFsyncLatency
+          expr: histogram_quantile(0.99, rate(etcd_disk_wal_fsync_duration_seconds_bucket[5m])) > 0.05
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "etcd WAL fsync p99 > 50ms on {{ $labels.instance }}"
+            description: "Slow disk on control-plane node. Risk of leader elections and API timeouts."
+            runbook_url: https://runbooks.example.com/etcd-latency
+
+        - alert: NodeClockSkew
+          expr: abs(node_timex_offset_seconds) > 0.05
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "Clock skew > 50ms on {{ $labels.instance }} — check chrony"
